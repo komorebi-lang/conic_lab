@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>conic_lab — JEE Coordinate Geometry Visualizer</title>
+  <title>conic_lab — Coordinate Geometry Visualizer</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,7 +12,7 @@
       <button id="toggleSidebarBtn" class="icon-btn">✕ Hide Controls</button>
       <div class="brand">conic<span>_lab</span></div>
     </div>
-    <div class="tag">@conic_lab.math • JEE Visualizer</div>
+    <a href="https://github.com" target="_blank" class="tag" style="text-decoration: none;">@komorebi-lang</a>
   </header>
 
   <div class="workspace">
@@ -39,11 +39,11 @@
         <div class="slider-group">
           <div class="slider-row">
             <div class="slider-label"><span>Parameter a</span><span id="valA">2.0</span></div>
-            <input type="range" id="sliderA" min="0.5" max="6" step="0.1" value="2" />
+            <input type="range" id="sliderA" min="0.1" max="25" step="0.1" value="2" />
           </div>
           <div class="slider-row" id="rowB" style="display:none;">
             <div class="slider-label"><span>Parameter b</span><span id="valB">1.5</span></div>
-            <input type="range" id="sliderB" min="0.5" max="6" step="0.1" value="1.5" />
+            <input type="range" id="sliderB" min="0.1" max="25" step="0.1" value="1.5" />
           </div>
           <div class="slider-row">
             <div class="slider-label"><span>Eccentricity (e)</span><span id="valE">1.00</span></div>
@@ -89,3 +89,4 @@
   <script src="app.js"></script>
 </body>
 </html>
+
