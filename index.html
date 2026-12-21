@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>conic_lab — JEE Coordinate Geometry Visualizer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <button id="toggleSidebarBtn" class="icon-btn">✕ Hide Controls</button>
+      <div class="brand">conic<span>_lab</span></div>
+    </div>
+    <div class="tag">@conic_lab.math • JEE Visualizer</div>
+  </header>
+
+  <div class="workspace">
+    <aside class="controls" id="sidebar">
+      <div>
+        <div class="section-title">1. Enter Equation or Pick Curve</div>
+        <div class="eq-input-row">
+          <input type="text" id="eqInput" placeholder="e.g. y^2 = 12x or x^2/25 + y^2/9 = 1" />
+          <button id="plotBtn" class="active">Plot</button>
+        </div>
+        <div id="parseMsg" class="parse-msg"></div>
+        <div class="curve-tabs" style="margin-top: 8px;">
+          <button class="active" data-curve="parabola">Parabola</button>
+          <button data-curve="ellipse">Ellipse</button>
+          <button data-curve="hyperbola">Hyperbola</button>
+          <button data-curve="circle">Circle</button>
+        </div>
+      </div>
+
+      <div class="equation-box" id="eqDisplay">y² = 8.0x</div>
+
+      <div>
+        <div class="section-title">2. Parameters, Eccentricity & Point P</div>
+        <div class="slider-group">
+          <div class="slider-row">
+            <div class="slider-label"><span>Parameter a</span><span id="valA">2.0</span></div>
+            <input type="range" id="sliderA" min="0.5" max="6" step="0.1" value="2" />
+          </div>
+          <div class="slider-row" id="rowB" style="display:none;">
+            <div class="slider-label"><span>Parameter b</span><span id="valB">1.5</span></div>
+            <input type="range" id="sliderB" min="0.5" max="6" step="0.1" value="1.5" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Eccentricity (e)</span><span id="valE">1.00</span></div>
+            <input type="range" id="sliderE" min="1" max="1" step="0.01" value="1" disabled />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span id="paramName">Parametric t</span><span id="valT">1.00</span></div>
+            <input type="range" id="sliderT" min="-2.5" max="2.5" step="0.05" value="1" />
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">3. JEE Overlays & View</div>
+        <div class="toggles">
+          <label class="toggle-item"><input type="checkbox" id="chkGrid" checked /> Graph Markings & Grid</label>
+          <label class="toggle-item"><input type="checkbox" id="chkFoci" checked /> Focus & Directrix</label>
+          <label class="toggle-item"><input type="checkbox" id="chkTangent" checked /> Tangent at P</label>
+          <label class="toggle-item"><input type="checkbox" id="chkNormal" checked /> Normal at P</label>
+          <label class="toggle-item"><input type="checkbox" id="chkAux" /> Auxiliary / Director Circle</label>
+        </div>
+      </div>
+
+      <div class="live-stats" id="statsBox"></div>
+    </aside>
+
+    <main class="canvas-wrap">
+      <canvas id="graph"></canvas>
+      <div class="legend">
+        <div class="legend-row"><span class="dot" style="background:#1E293B;"></span> Conic Curve</div>
+        <div class="legend-row"><span class="dot" style="background:#D97757;"></span> Tangent at P</div>
+        <div class="legend-row"><span class="dot" style="background:#2563EB;"></span> Normal at P</div>
+        <div class="legend-row"><span class="dot" style="background:#DC2626;"></span> Focus / Directrix</div>
+      </div>
+      <div class="zoom-controls">
+        <button id="zoomInBtn" title="Zoom In">+</button>
+        <button id="zoomOutBtn" title="Zoom Out">−</button>
+        <button id="resetViewBtn" title="Reset View">⌂</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
