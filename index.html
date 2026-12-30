@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>conic_lab — Interactive Conic Sections &amp; Tangent Visualizer</title>
-  <meta name="description" content="Free interactive coordinate geometry visualizer for Parabola, Ellipse, Hyperbola, and Circle. Plot equations, slide parametric points, and visualize tangents, normals, and eccentricity live." />
-  <meta name="keywords" content="conic sections visualizer, parabola tangent normal calculator, ellipse eccentricity interactive, hyperbola asymptotes grapher, coordinate geometry tool" />
+  <meta name="description" content="Free interactive coordinate geometry visualizer for Parabola, Ellipse, Hyperbola, and Circle with shifted centers (h, k). Plot equations, slide parametric points, and visualize tangents, normals, and eccentricity live." />
+  <meta name="keywords" content="conic sections visualizer, parabola tangent normal calculator, ellipse eccentricity interactive, hyperbola asymptotes grapher, shifted conic sections, coordinate geometry tool" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -25,7 +25,7 @@
       <div>
         <div class="section-title">1. Enter Equation or Pick Curve</div>
         <div class="eq-input-row">
-          <input type="text" id="eqInput" placeholder="e.g. y^2 = 12x or x^2/25 + y^2/9 = 1" />
+          <input type="text" id="eqInput" placeholder="e.g. (y-2)^2=12(x+1) or x^2/25+y^2/9=1" />
           <button id="plotBtn" class="active">Plot</button>
         </div>
         <div id="parseMsg" class="parse-msg"></div>
@@ -40,7 +40,7 @@
       <div class="equation-box" id="eqDisplay">y² = 8.0x</div>
 
       <div>
-        <div class="section-title">2. Parameters, Eccentricity &amp; Point P</div>
+        <div class="section-title">2. Parameters, Shift (h, k) &amp; Point P</div>
         <div class="slider-group">
           <div class="slider-row">
             <div class="slider-label"><span>Parameter a</span><span id="valA">2.0</span></div>
@@ -49,6 +49,14 @@
           <div class="slider-row" id="rowB" style="display:none;">
             <div class="slider-label"><span>Parameter b</span><span id="valB">1.5</span></div>
             <input type="range" id="sliderB" min="0.1" max="25" step="0.1" value="1.5" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Shift h (x-axis)</span><span id="valH">0.0</span></div>
+            <input type="range" id="sliderH" min="-15" max="15" step="0.5" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Shift k (y-axis)</span><span id="valK">0.0</span></div>
+            <input type="range" id="sliderK" min="-15" max="15" step="0.5" value="0" />
           </div>
           <div class="slider-row">
             <div class="slider-label"><span>Eccentricity (e)</span><span id="valE">1.00</span></div>
@@ -73,11 +81,11 @@
       </div>
 
       <details class="cheat-sheet">
-        <summary>Formula Cheat Sheet (Tangent &amp; Normal)</summary>
+        <summary>Formula Cheat Sheet (Shifted &amp; Standard)</summary>
         <div class="cheat-content">
-          <p><strong>Parabola (y² = 4ax):</strong><br>Point: (at², 2at)<br>Tangent: ty = x + at²<br>Normal: y + tx = 2at + at³</p>
-          <p><strong>Ellipse (x²/a² + y²/b² = 1):</strong><br>Point: (a cosθ, b sinθ)<br>Tangent: (x cosθ)/a + (y sinθ)/b = 1</p>
-          <p><strong>Hyperbola (x²/a² - y²/b² = 1):</strong><br>Point: (a secθ, b tanθ)<br>Asymptotes: y = ±(b/a)x</p>
+          <p><strong>Parabola (y - k)² = 4a(x - h):</strong><br>Point: (h + at², k + 2at)<br>Tangent: t(y - k) = (x - h) + at²<br>Normal: (y - k) + t(x - h) = 2at + at³</p>
+          <p><strong>Ellipse (x - h)²/a² + (y - k)²/b² = 1:</strong><br>Point: (h + a cosθ, k + b sinθ)<br>Tangent: ((x - h)cosθ)/a + ((y - k)sinθ)/b = 1</p>
+          <p><strong>Hyperbola (x - h)²/a² - (y - k)²/b² = 1:</strong><br>Point: (h + a secθ, k + b tanθ)<br>Asymptotes: y - k = ±(b/a)(x - h)</p>
         </div>
       </details>
 
@@ -101,8 +109,7 @@
   </div>
 
   <script src="app.js"></script>
-  <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dcd75708600c44deaa24a7c1b8960b03"}'></script><!-- End Cloudflare Web Analytics -->
+  <!-- Cloudflare Web Analytics --><script type='module' src='https://cloudflareinsights.com' data-cf-beacon='{"token": "dcd75708600c44deaa24a7c1b8960b03"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
-
 

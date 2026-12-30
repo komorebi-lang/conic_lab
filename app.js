@@ -2,7 +2,7 @@ const canvas = document.getElementById("graph");
 const ctx = canvas.getContext("2d");
 
 const state = {
-  curve: "parabola", a: 2.0, b: 1.5, e: 1.0, t: 1.0,
+  curve: "parabola", a: 2.0, b: 1.5, h: 0.0, k: 0.0, e: 1.0, t: 1.0,
   grid: true, foci: true, tangent: true, normal: true, aux: false,
   scale: 38, panX: 0, panY: 0
 };
@@ -16,23 +16,24 @@ function syncURL() {
   if (state.curve === "ellipse" || state.curve === "hyperbola") {
     params.set("b", state.b.toFixed(2));
   }
+  if (state.h !== 0) params.set("h", state.h.toFixed(2));
+  if (state.k !== 0) params.set("k", state.k.toFixed(2));
   params.set("t", state.t.toFixed(2));
   params.set("f", state.foci ? "1" : "0");
   params.set("tan", state.tangent ? "1" : "0");
   params.set("n", state.normal ? "1" : "0");
   params.set("aux", state.aux ? "1" : "0");
-  const newUrl = window.location.pathname + "?" + params.toString();
-  window.history.replaceState(null, "", newUrl);
+  window.history.replaceState(null, "", window.location.pathname + "?" + params.toString());
 }
 
 function loadFromURL() {
   const params = new URLSearchParams(window.location.search);
   const c = params.get("c");
-  if (c === "parabola" || c === "ellipse" || c === "hyperbola" || c === "circle") {
-    setActiveTab(c);
-  }
+  if (c === "parabola" || c === "ellipse" || c === "hyperbola" || c === "circle") setActiveTab(c);
   if (params.has("a")) state.a = Math.max(0.05, parseFloat(params.get("a")) || 2.0);
   if (params.has("b")) state.b = Math.max(0.05, parseFloat(params.get("b")) || 1.5);
+  if (params.has("h")) state.h = parseFloat(params.get("h")) || 0;
+  if (params.has("k")) state.k = parseFloat(params.get("k")) || 0;
   syncEccentricityBounds();
   if (params.has("t")) state.t = parseFloat(params.get("t")) || state.t;
   if (params.has("f")) state.foci = params.get("f") === "1";
@@ -40,16 +41,21 @@ function loadFromURL() {
   if (params.has("n")) state.normal = params.get("n") === "1";
   if (params.has("aux")) state.aux = params.get("aux") === "1";
 
-  const sA = document.getElementById("sliderA");
-  const sB = document.getElementById("sliderB");
-  if (state.a > parseFloat(sA.max)) sA.max = Math.ceil(state.a * 1.5);
-  if (state.b > parseFloat(sB.max)) sB.max = Math.ceil(state.b * 1.5);
-
+  expandSliderBounds();
   document.getElementById("chkFoci").checked = state.foci;
   document.getElementById("chkTangent").checked = state.tangent;
   document.getElementById("chkNormal").checked = state.normal;
   document.getElementById("chkAux").checked = state.aux;
   updateUIValues();
+}
+
+function expandSliderBounds() {
+  const sA = document.getElementById("sliderA"), sB = document.getElementById("sliderB");
+  const sH = document.getElementById("sliderH"), sK = document.getElementById("sliderK");
+  if (state.a > parseFloat(sA.max)) sA.max = Math.ceil(state.a * 1.5);
+  if (state.b > parseFloat(sB.max)) sB.max = Math.ceil(state.b * 1.5);
+  if (Math.abs(state.h) > parseFloat(sH.max)) { sH.min = -Math.ceil(Math.abs(state.h) * 1.5); sH.max = Math.ceil(Math.abs(state.h) * 1.5); }
+  if (Math.abs(state.k) > parseFloat(sK.max)) { sK.min = -Math.ceil(Math.abs(state.k) * 1.5); sK.max = Math.ceil(Math.abs(state.k) * 1.5); }
 }
 
 function resize() {
@@ -63,9 +69,7 @@ window.addEventListener("resize", resize);
 
 function setActiveTab(curve) {
   state.curve = curve;
-  document.querySelectorAll(".curve-tabs button").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.curve === curve);
-  });
+  document.querySelectorAll(".curve-tabs button").forEach(btn => btn.classList.toggle("active", btn.dataset.curve === curve));
 }
 function syncEccentricityBounds() {
   const sE = document.getElementById("sliderE");
@@ -96,47 +100,64 @@ function updateUIValues() {
   document.getElementById("valA").textContent = state.a.toFixed(1);
   document.getElementById("sliderB").value = state.b;
   document.getElementById("valB").textContent = state.b.toFixed(1);
+  document.getElementById("sliderH").value = state.h;
+  document.getElementById("valH").textContent = state.h.toFixed(1);
+  document.getElementById("sliderK").value = state.k;
+  document.getElementById("valK").textContent = state.k.toFixed(1);
   document.getElementById("sliderE").value = state.e;
   document.getElementById("valE").textContent = state.e.toFixed(2);
   document.getElementById("sliderT").value = state.t;
   document.getElementById("valT").textContent = state.t.toFixed(2);
 }
 
+function parseShiftTerm(str, variable) {
+  if (str === variable) return 0;
+  const m = str.match(new RegExp(`^\\(${variable}([+-][0-9.]+)\\)$`));
+  return m ? -parseFloat(m.at(1)) : null;
+}
+
 function parseEquation() {
   const raw = document.getElementById("eqInput").value.replace(/\s+/g, "").toLowerCase();
   const msg = document.getElementById("parseMsg");
   msg.textContent = "";
-  const pMatch = raw.match(/^y\^2=([0-9.]+)x$/);
-  const eMatch = raw.match(/^x\^2\/([0-9.]+)\+y\^2\/([0-9.]+)=1$/);
-  const hMatch = raw.match(/^x\^2\/([0-9.]+)-y\^2\/([0-9.]+)=1$/);
-  const cMatch = raw.match(/^x\^2\+y\^2=([0-9.]+)$/);
+
+  const pMatch = raw.match(/^(\(y[+-][0-9.]+\)|y)\^2=([0-9.]+)(\(x[+-][0-9.]+\)|x)$/);
+  const eMatch = raw.match(/^(\(x[+-][0-9.]+\)|x)\^2\/([0-9.]+)\+(\(y[+-][0-9.]+\)|y)\^2\/([0-9.]+)=1$/);
+  const hMatch = raw.match(/^(\(x[+-][0-9.]+\)|x)\^2\/([0-9.]+)-(\(y[+-][0-9.]+\)|y)\^2\/([0-9.]+)=1$/);
+  const cMatch = raw.match(/^(\(x[+-][0-9.]+\)|x)\^2\+(\(y[+-][0-9.]+\)|y)\^2=([0-9.]+)$/);
 
   if (pMatch) {
-    setActiveTab("parabola");
-    state.a = Math.max(0.05, parseFloat(pMatch.at(1)) / 4);
+    const kVal = parseShiftTerm(pMatch.at(1), "y"), hVal = parseShiftTerm(pMatch.at(3), "x");
+    if (kVal !== null && hVal !== null) {
+      setActiveTab("parabola"); state.k = kVal; state.h = hVal;
+      state.a = Math.max(0.05, parseFloat(pMatch.at(2)) / 4);
+      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+    }
   } else if (eMatch) {
-    setActiveTab("ellipse");
-    state.a = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(1))));
-    state.b = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(2))));
+    const hVal = parseShiftTerm(eMatch.at(1), "x"), kVal = parseShiftTerm(eMatch.at(3), "y");
+    if (hVal !== null && kVal !== null) {
+      setActiveTab("ellipse"); state.h = hVal; state.k = kVal;
+      state.a = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(2))));
+      state.b = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(4))));
+      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+    }
   } else if (hMatch) {
-    setActiveTab("hyperbola");
-    state.a = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(1))));
-    state.b = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(2))));
+    const hVal = parseShiftTerm(hMatch.at(1), "x"), kVal = parseShiftTerm(hMatch.at(3), "y");
+    if (hVal !== null && kVal !== null) {
+      setActiveTab("hyperbola"); state.h = hVal; state.k = kVal;
+      state.a = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(2))));
+      state.b = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(4))));
+      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+    }
   } else if (cMatch) {
-    setActiveTab("circle");
-    state.a = Math.max(0.05, Math.sqrt(parseFloat(cMatch.at(1))));
-  } else {
-    msg.textContent = "Try: y^2=12x, x^2/25+y^2/9=1, x^2/16-y^2/9=1, x^2+y^2=16";
-    return;
+    const hVal = parseShiftTerm(cMatch.at(1), "x"), kVal = parseShiftTerm(cMatch.at(2), "y");
+    if (hVal !== null && kVal !== null) {
+      setActiveTab("circle"); state.h = hVal; state.k = kVal;
+      state.a = Math.max(0.05, Math.sqrt(parseFloat(cMatch.at(3))));
+      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+    }
   }
-
-  const sA = document.getElementById("sliderA");
-  const sB = document.getElementById("sliderB");
-  if (state.a > parseFloat(sA.max)) sA.max = Math.ceil(state.a * 1.5);
-  if (state.b > parseFloat(sB.max)) sB.max = Math.ceil(state.b * 1.5);
-
-  syncEccentricityBounds();
-  draw();
+  msg.textContent = "Try: (y-2)^2=12(x+1), (x-1)^2/25+(y+2)^2/9=1, x^2+y^2=16";
 }
 document.getElementById("shareBtn").addEventListener("click", () => {
   syncURL();
@@ -167,6 +188,9 @@ document.getElementById("sliderB").addEventListener("input", e => {
   else if (state.curve === "hyperbola") state.e = Math.sqrt(1 + (state.b*state.b)/(state.a*state.a));
   updateUIValues(); draw();
 });
+
+document.getElementById("sliderH").addEventListener("input", e => { state.h = parseFloat(e.target.value); updateUIValues(); draw(); });
+document.getElementById("sliderK").addEventListener("input", e => { state.k = parseFloat(e.target.value); updateUIValues(); draw(); });
 
 document.getElementById("sliderE").addEventListener("input", e => {
   state.e = parseFloat(e.target.value);
@@ -212,6 +236,11 @@ document.getElementById("zoomOutBtn").addEventListener("click", () => applyZoom(
 document.getElementById("resetViewBtn").addEventListener("click", () => { state.scale = 38; state.panX = 0; state.panY = 0; draw(); });
 function toCanvas(x, y, cx, cy) { return { x: cx + x * state.scale, y: cy - y * state.scale }; }
 
+function fmtTerm(v, val) {
+  if (Math.abs(val) < 0.01) return v;
+  return val > 0 ? `(${v} - ${val.toFixed(1)})` : `(${v} + ${Math.abs(val).toFixed(1)})`;
+}
+
 function drawInfiniteLine(A, B, C, w, h, cx, cy, color, width, dashed) {
   const s = state.scale;
   const minX = -cx / s - 2, maxX = (w - cx) / s + 2;
@@ -230,13 +259,8 @@ function drawDot(x, y, cx, cy, color, label) {
 }
 
 function getNiceStep(scale) {
-  const raw = 55 / scale;
-  const pow10 = Math.pow(10, Math.floor(Math.log10(raw)));
-  const norm = raw / pow10;
-  if (norm < 1.5) return 1 * pow10;
-  if (norm < 3.5) return 2 * pow10;
-  if (norm < 7.5) return 5 * pow10;
-  return 10 * pow10;
+  const raw = 55 / scale, pow10 = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / pow10;
+  return norm < 1.5 ? 1 * pow10 : (norm < 3.5 ? 2 * pow10 : (norm < 7.5 ? 5 * pow10 : 10 * pow10));
 }
 
 function drawGridAndAxes(w, h, cx, cy) {
@@ -260,11 +284,11 @@ function drawGridAndAxes(w, h, cx, cy) {
   }
 }
 
-function drawHyperbolaBranch(sign, a, b, uMax, cx, cy) {
+function drawHyperbolaBranch(sign, a, b, hShift, kShift, uMax, cx, cy) {
   ctx.beginPath();
   const du = Math.max(0.02, uMax / 150);
   for (let u = -uMax; u <= uMax; u += du) {
-    const p = toCanvas(sign * a * Math.cosh(u), b * Math.sinh(u), cx, cy);
+    const p = toCanvas(hShift + sign * a * Math.cosh(u), kShift + b * Math.sinh(u), cx, cy);
     u === -uMax ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
   }
   ctx.stroke();
@@ -277,56 +301,67 @@ function draw() {
   ctx.clearRect(0, 0, w, h);
   if (state.grid) drawGridAndAxes(w, h, cx, cy);
 
-  const { a, b, e, t, scale: s } = state;
-  const maxX = Math.max(Math.abs(-cx / s), Math.abs((w - cx) / s)) + 5;
-  const maxY = Math.max(Math.abs(-(h - cy) / s), Math.abs(cy / s)) + 5;
-  let px = 0, py = 0, tanA = 0, tanB = 0, tanC = 0, normA = 0, normB = 0, normC = 0, eqText = "", statsHTML = "";
+  const { a, b, h: h0, k: k0, e, t, scale: s } = state;
+  const xStr = fmtTerm("x", h0), yStr = fmtTerm("y", k0);
+  const maxX = Math.max(Math.abs(-cx / s - h0), Math.abs((w - cx) / s - h0)) + 5;
+  const maxY = Math.max(Math.abs(-(h - cy) / s - k0), Math.abs(cy / s - k0)) + 5;
+  let px = 0, py = 0, tanA = 0, tanB = 0, tanC0 = 0, normA = 0, normB = 0, normC0 = 0, eqText = "", statsHTML = "";
   ctx.strokeStyle = "#1E293B"; ctx.lineWidth = 2.4;
 
   if (state.curve === "parabola") {
-    eqText = `y² = ${(4 * a).toFixed(1)}x`;
+    eqText = `${yStr}² = ${(4 * a).toFixed(1)}${xStr}`;
     const yBound = Math.max(maxY, Math.sqrt(4 * a * maxX));
     const dy = Math.max(0.05, yBound / 200);
     ctx.beginPath();
     for (let ty = -yBound; ty <= yBound; ty += dy) {
-      const p = toCanvas((ty * ty) / (4 * a), ty, cx, cy);
+      const p = toCanvas(h0 + (ty * ty) / (4 * a), k0 + ty, cx, cy);
       ty === -yBound ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y);
     }
     ctx.stroke();
-    px = a * t * t; py = 2 * a * t; tanA = 1; tanB = -t; tanC = a * t * t; normA = t; normB = 1; normC = -(2 * a * t + a * t * t * t);
-    if (state.foci) { drawDot(a, 0, cx, cy, "#DC2626", `S(${a.toFixed(1)},0)`); drawInfiniteLine(1, 0, a, w, h, cx, cy, "#DC2626", 1.5, true); }
-    if (state.aux) drawInfiniteLine(1, 0, 0, w, h, cx, cy, "#059669", 1.5, true);
-    statsHTML = `<strong>Focus:</strong> (${a.toFixed(1)}, 0) • <strong>e:</strong> 1.00<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
+    px = h0 + a * t * t; py = k0 + 2 * a * t;
+    tanA = 1; tanB = -t; tanC0 = a * t * t;
+    normA = t; normB = 1; normC0 = -(2 * a * t + a * t * t * t);
+    if (state.foci) { drawDot(h0 + a, k0, cx, cy, "#DC2626", `S(${(h0+a).toFixed(1)},${k0.toFixed(1)})`); drawInfiniteLine(1, 0, a - h0, w, h, cx, cy, "#DC2626", 1.5, true); }
+    if (state.aux) drawInfiniteLine(1, 0, -h0, w, h, cx, cy, "#059669", 1.5, true);
+    statsHTML = `<strong>Vertex:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>Focus:</strong> (${(h0+a).toFixed(1)}, ${k0.toFixed(1)})<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "ellipse") {
-    eqText = `x²/${(a*a).toFixed(1)} + y²/${(b*b).toFixed(1)} = 1`;
+    eqText = `${xStr}²/${(a*a).toFixed(1)} + ${yStr}²/${(b*b).toFixed(1)} = 1`;
     ctx.beginPath();
-    for (let ang = 0; ang <= 6.32; ang += 0.03) { const p = toCanvas(a * Math.cos(ang), b * Math.sin(ang), cx, cy); ang === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
+    for (let ang = 0; ang <= 6.32; ang += 0.03) { const p = toCanvas(h0 + a * Math.cos(ang), k0 + b * Math.sin(ang), cx, cy); ang === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
     ctx.stroke();
-    px = a * Math.cos(t); py = b * Math.sin(t); tanA = Math.cos(t) / a; tanB = Math.sin(t) / b; tanC = -1; normA = a * Math.sin(t); normB = -b * Math.cos(t); normC = -(a*a - b*b) * Math.sin(t) * Math.cos(t);
+    px = h0 + a * Math.cos(t); py = k0 + b * Math.sin(t);
+    tanA = Math.cos(t) / a; tanB = Math.sin(t) / b; tanC0 = -1;
+    normA = a * Math.sin(t); normB = -b * Math.cos(t); normC0 = -(a*a - b*b) * Math.sin(t) * Math.cos(t);
     const c = a >= b ? a * e : b * e;
-    if (state.foci) { a >= b ? (drawDot(c, 0, cx, cy, "#DC2626", "S₁"), drawDot(-c, 0, cx, cy, "#DC2626", "S₂")) : (drawDot(0, c, cx, cy, "#DC2626", "S₁"), drawDot(0, -c, cx, cy, "#DC2626", "S₂")); }
-    if (state.aux) { ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cx, cy, Math.max(a, b) * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-    statsHTML = `<strong>Eccentricity (e):</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
+    if (state.foci) { a >= b ? (drawDot(h0 + c, k0, cx, cy, "#DC2626", "S₁"), drawDot(h0 - c, k0, cx, cy, "#DC2626", "S₂")) : (drawDot(h0, k0 + c, cx, cy, "#DC2626", "S₁"), drawDot(h0, k0 - c, cx, cy, "#DC2626", "S₂")); }
+    if (state.aux) { const cp = toCanvas(h0, k0, cx, cy); ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(a, b) * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>e:</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "hyperbola") {
-    eqText = `x²/${(a*a).toFixed(1)} - y²/${(b*b).toFixed(1)} = 1`;
+    eqText = `${xStr}²/${(a*a).toFixed(1)} - ${yStr}²/${(b*b).toFixed(1)} = 1`;
     const uMax = Math.max(3.2, Math.acosh(Math.max(1.5, maxX / a)) + 0.5);
-    drawHyperbolaBranch(1, a, b, uMax, cx, cy); drawHyperbolaBranch(-1, a, b, uMax, cx, cy);
+    drawHyperbolaBranch(1, a, b, h0, k0, uMax, cx, cy); drawHyperbolaBranch(-1, a, b, h0, k0, uMax, cx, cy);
     const safeT = Math.abs(Math.cos(t)) < 0.12 ? t + 0.15 : t;
-    px = a / Math.cos(safeT); py = b * Math.tan(safeT); tanA = 1 / (a * Math.cos(safeT)); tanB = -Math.tan(safeT) / b; tanC = -1; normA = a * Math.sin(safeT); normB = b; normC = -(a*a + b*b) * Math.tan(safeT);
-    if (state.foci) { drawDot(a * e, 0, cx, cy, "#DC2626", "S₁"); drawDot(-a * e, 0, cx, cy, "#DC2626", "S₂"); drawInfiniteLine(b, -a, 0, w, h, cx, cy, "#9CA3AF", 1.2, true); drawInfiniteLine(b, a, 0, w, h, cx, cy, "#9CA3AF", 1.2, true); }
-    if (state.aux) { ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cx, cy, a * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-    statsHTML = `<strong>Eccentricity (e):</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
+    px = h0 + a / Math.cos(safeT); py = k0 + b * Math.tan(safeT);
+    tanA = 1 / (a * Math.cos(safeT)); tanB = -Math.tan(safeT) / b; tanC0 = -1;
+    normA = a * Math.sin(safeT); normB = b; normC0 = -(a*a + b*b) * Math.tan(safeT);
+    if (state.foci) { drawDot(h0 + a * e, k0, cx, cy, "#DC2626", "S₁"); drawDot(h0 - a * e, k0, cx, cy, "#DC2626", "S₂"); drawInfiniteLine(b, -a, a*k0 - b*h0, w, h, cx, cy, "#9CA3AF", 1.2, true); drawInfiniteLine(b, a, -a*k0 - b*h0, w, h, cx, cy, "#9CA3AF", 1.2, true); }
+    if (state.aux) { const cp = toCanvas(h0, k0, cx, cy); ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, a * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>e:</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "circle") {
-    eqText = `x² + y² = ${(a*a).toFixed(1)}`;
-    ctx.beginPath(); ctx.arc(cx, cy, a * s, 0, Math.PI * 2); ctx.stroke();
-    px = a * Math.cos(t); py = a * Math.sin(t); tanA = Math.cos(t); tanB = Math.sin(t); tanC = -a; normA = Math.sin(t); normB = -Math.cos(t); normC = 0;
-    if (state.foci) drawDot(0, 0, cx, cy, "#DC2626", "Center");
-    if (state.aux) { ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cx, cy, a * Math.SQRT2 * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-    statsHTML = `<strong>Radius:</strong> ${a.toFixed(1)} • <strong>e:</strong> 0.00<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
+    eqText = `${xStr}² + ${yStr}² = ${(a*a).toFixed(1)}`;
+    const cp = toCanvas(h0, k0, cx, cy);
+    ctx.beginPath(); ctx.arc(cp.x, cp.y, a * s, 0, Math.PI * 2); ctx.stroke();
+    px = h0 + a * Math.cos(t); py = k0 + a * Math.sin(t);
+    tanA = Math.cos(t); tanB = Math.sin(t); tanC0 = -a;
+    normA = Math.sin(t); normB = -Math.cos(t); normC0 = 0;
+    if (state.foci) drawDot(h0, k0, cx, cy, "#DC2626", `(${h0.toFixed(1)},${k0.toFixed(1)})`);
+    if (state.aux) { ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, a * Math.SQRT2 * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+    statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>R:</strong> ${a.toFixed(1)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   }
 
-  if (state.tangent) drawInfiniteLine(tanA, tanB, tanC, w, h, cx, cy, "#D97757", 2.0, false);
-  if (state.normal) drawInfiniteLine(normA, normB, normC, w, h, cx, cy, "#2563EB", 1.8, false);
+  if (state.tangent) drawInfiniteLine(tanA, tanB, tanC0 - tanA * h0 - tanB * k0, w, h, cx, cy, "#D97757", 2.0, false);
+  if (state.normal) drawInfiniteLine(normA, normB, normC0 - normA * h0 - normB * k0, w, h, cx, cy, "#2563EB", 1.8, false);
+  if (h0 !== 0 || k0 !== 0) drawDot(h0, k0, cx, cy, "#6B7280", "");
   drawDot(px, py, cx, cy, "#D97757", "P");
   document.getElementById("eqDisplay").textContent = eqText;
   document.getElementById("statsBox").innerHTML = statsHTML;
@@ -335,5 +370,3 @@ function draw() {
 syncEccentricityBounds();
 loadFromURL();
 resize();
-
-
