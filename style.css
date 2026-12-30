@@ -13,13 +13,15 @@
 body { background: var(--ui-bg); color: var(--text-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
 header { display: flex; justify-content: space-between; align-items: center; padding: 10px 18px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
-.header-left { display: flex; align-items: center; gap: 12px; }
+.header-left, .header-right { display: flex; align-items: center; gap: 10px; }
 .brand { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.5px; }
 .brand span { color: var(--accent); }
-.tag { font-size: 0.75rem; color: var(--text-muted); background: var(--ui-bg); padding: 4px 8px; border-radius: 6px; border: 1px solid var(--ui-border); }
+.tag { font-size: 0.75rem; color: var(--text-muted); background: var(--ui-bg); padding: 5px 8px; border-radius: 6px; border: 1px solid var(--ui-border); }
 
 .icon-btn { background: var(--ui-bg); color: var(--text-main); border: 1px solid var(--ui-border); padding: 6px 10px; border-radius: 7px; font-size: 0.8rem; cursor: pointer; }
 .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.share-btn { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.share-btn:hover { background: var(--accent); color: #fff; }
 
 .workspace { display: flex; flex: 1; overflow: hidden; }
 .controls { width: 320px; background: var(--ui-surface); border-right: 1px solid var(--ui-border); padding: 16px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
@@ -49,6 +51,11 @@ input[type="range"]:disabled { opacity: 0.45; cursor: not-allowed; }
 .toggle-item { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; cursor: pointer; }
 .toggle-item input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
 
+.cheat-sheet { background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 8px; padding: 8px 10px; font-size: 0.78rem; }
+.cheat-sheet summary { cursor: pointer; font-weight: 600; color: var(--accent); user-select: none; }
+.cheat-content { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; color: var(--text-muted); line-height: 1.4; font-family: monospace; font-size: 0.74rem; }
+.cheat-content strong { color: var(--text-main); }
+
 .live-stats { margin-top: auto; background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 8px; padding: 10px; font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); }
 .live-stats strong { color: var(--text-main); }
 
@@ -68,4 +75,5 @@ canvas { width: 100%; height: 100%; display: block; }
   .controls { width: 100%; height: 50%; border-right: none; border-top: 1px solid var(--ui-border); }
   .controls.hidden { display: none; }
   .canvas-wrap { height: 50%; flex: 1; }
+  .tag { display: none; }
 }

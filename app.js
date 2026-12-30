@@ -9,6 +9,49 @@ const state = {
 
 let isDragging = false, dragStartX = 0, dragStartY = 0;
 
+function syncURL() {
+  const params = new URLSearchParams();
+  params.set("c", state.curve);
+  params.set("a", state.a.toFixed(2));
+  if (state.curve === "ellipse" || state.curve === "hyperbola") {
+    params.set("b", state.b.toFixed(2));
+  }
+  params.set("t", state.t.toFixed(2));
+  params.set("f", state.foci ? "1" : "0");
+  params.set("tan", state.tangent ? "1" : "0");
+  params.set("n", state.normal ? "1" : "0");
+  params.set("aux", state.aux ? "1" : "0");
+  const newUrl = window.location.pathname + "?" + params.toString();
+  window.history.replaceState(null, "", newUrl);
+}
+
+function loadFromURL() {
+  const params = new URLSearchParams(window.location.search);
+  const c = params.get("c");
+  if (c === "parabola" || c === "ellipse" || c === "hyperbola" || c === "circle") {
+    setActiveTab(c);
+  }
+  if (params.has("a")) state.a = Math.max(0.05, parseFloat(params.get("a")) || 2.0);
+  if (params.has("b")) state.b = Math.max(0.05, parseFloat(params.get("b")) || 1.5);
+  syncEccentricityBounds();
+  if (params.has("t")) state.t = parseFloat(params.get("t")) || state.t;
+  if (params.has("f")) state.foci = params.get("f") === "1";
+  if (params.has("tan")) state.tangent = params.get("tan") === "1";
+  if (params.has("n")) state.normal = params.get("n") === "1";
+  if (params.has("aux")) state.aux = params.get("aux") === "1";
+
+  const sA = document.getElementById("sliderA");
+  const sB = document.getElementById("sliderB");
+  if (state.a > parseFloat(sA.max)) sA.max = Math.ceil(state.a * 1.5);
+  if (state.b > parseFloat(sB.max)) sB.max = Math.ceil(state.b * 1.5);
+
+  document.getElementById("chkFoci").checked = state.foci;
+  document.getElementById("chkTangent").checked = state.tangent;
+  document.getElementById("chkNormal").checked = state.normal;
+  document.getElementById("chkAux").checked = state.aux;
+  updateUIValues();
+}
+
 function resize() {
   const rect = canvas.parentElement.getBoundingClientRect();
   canvas.width = rect.width * window.devicePixelRatio;
@@ -24,7 +67,6 @@ function setActiveTab(curve) {
     btn.classList.toggle("active", btn.dataset.curve === curve);
   });
 }
-
 function syncEccentricityBounds() {
   const sE = document.getElementById("sliderE");
   const rowB = document.getElementById("rowB");
@@ -96,6 +138,14 @@ function parseEquation() {
   syncEccentricityBounds();
   draw();
 }
+document.getElementById("shareBtn").addEventListener("click", () => {
+  syncURL();
+  const btn = document.getElementById("shareBtn");
+  navigator.clipboard.writeText(window.location.href).then(() => {
+    btn.textContent = "✓ Copied!";
+    setTimeout(() => { btn.textContent = "🔗 Copy Link"; }, 1800);
+  });
+});
 
 document.getElementById("plotBtn").addEventListener("click", parseEquation);
 document.getElementById("eqInput").addEventListener("keydown", e => { if (e.key === "Enter") parseEquation(); });
@@ -221,6 +271,7 @@ function drawHyperbolaBranch(sign, a, b, uMax, cx, cy) {
 }
 
 function draw() {
+  syncURL();
   const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
   const cx = w / 2 + state.panX, cy = h / 2 + state.panY;
   ctx.clearRect(0, 0, w, h);
@@ -282,7 +333,7 @@ function draw() {
 }
 
 syncEccentricityBounds();
+loadFromURL();
 resize();
-
 
 
