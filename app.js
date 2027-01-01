@@ -13,9 +13,7 @@ function syncURL() {
   const params = new URLSearchParams();
   params.set("c", state.curve);
   params.set("a", state.a.toFixed(2));
-  if (state.curve === "ellipse" || state.curve === "hyperbola") {
-    params.set("b", state.b.toFixed(2));
-  }
+  if (state.curve === "ellipse" || state.curve === "hyperbola") params.set("b", state.b.toFixed(2));
   if (state.h !== 0) params.set("h", state.h.toFixed(2));
   if (state.k !== 0) params.set("k", state.k.toFixed(2));
   params.set("t", state.t.toFixed(2));
@@ -72,10 +70,8 @@ function setActiveTab(curve) {
   document.querySelectorAll(".curve-tabs button").forEach(btn => btn.classList.toggle("active", btn.dataset.curve === curve));
 }
 function syncEccentricityBounds() {
-  const sE = document.getElementById("sliderE");
-  const rowB = document.getElementById("rowB");
-  const sT = document.getElementById("sliderT");
-  const pName = document.getElementById("paramName");
+  const sE = document.getElementById("sliderE"), rowB = document.getElementById("rowB");
+  const sT = document.getElementById("sliderT"), pName = document.getElementById("paramName");
 
   if (state.curve === "parabola") {
     rowB.style.display = "none"; sE.disabled = true; sE.min = 1; sE.max = 1; state.e = 1.0;
@@ -97,9 +93,9 @@ function syncEccentricityBounds() {
 
 function updateUIValues() {
   document.getElementById("sliderA").value = state.a;
-  document.getElementById("valA").textContent = state.a.toFixed(1);
+  document.getElementById("valA").textContent = state.a.toFixed(2);
   document.getElementById("sliderB").value = state.b;
-  document.getElementById("valB").textContent = state.b.toFixed(1);
+  document.getElementById("valB").textContent = state.b.toFixed(2);
   document.getElementById("sliderH").value = state.h;
   document.getElementById("valH").textContent = state.h.toFixed(1);
   document.getElementById("sliderK").value = state.k;
@@ -116,10 +112,71 @@ function parseShiftTerm(str, variable) {
   return m ? -parseFloat(m.at(1)) : null;
 }
 
-function parseEquation() {
-  const raw = document.getElementById("eqInput").value.replace(/\s+/g, "").toLowerCase();
+function solveGeneralConic(rawStr) {
+  let s = rawStr.replace(/\s+/g, "").toLowerCase().replace(/\(x\)/g, "x").replace(/\(y\)/g, "y").replace(/²/g, "^2");
+  const sides = s.split("=");
+  if (sides.length !== 2) return null;
+
+  function parseSide(expr, sign) {
+    let A = 0, B = 0, C = 0, D = 0, E = 0;
+    const norm = expr.replace(/-/g, "+-");
+    for (let term of norm.split("+")) {
+      if (!term) continue;
+      const coeff = s => (s === "" || s === "+") ? 1 : (s === "-" ? -1 : parseFloat(s));
+      if (term.endsWith("x^2")) A += sign * coeff(term.slice(0, -3));
+      else if (term.endsWith("y^2")) B += sign * coeff(term.slice(0, -3));
+      else if (term.endsWith("x")) C += sign * coeff(term.slice(0, -1));
+      else if (term.endsWith("y")) D += sign * coeff(term.slice(0, -1));
+      else if (!isNaN(parseFloat(term))) E += sign * parseFloat(term);
+      else return null;
+    }
+    return { A, B, C, D, E };
+  }
+
+  const L = parseSide(sides.at(0), 1), R = parseSide(sides.at(1), -1);
+  if (!L || !R) return null;
+  let A = L.A + R.A, B = L.B + R.B, C = L.C + R.C, D = L.D + R.D, E = L.E + R.E;
+  if (A === 0 && B === 0) return null;
+
+  if (A === 0 && B !== 0 && C !== 0) {
+    const k = -D / (2 * B), rhs = -E + (D * D) / (4 * B), fourA = -C / B, h = rhs / C;
+    return { curve: "parabola", a: Math.abs(fourA / 4), b: 1, h, k, std: `(y - ${k.toFixed(2)})² = ${fourA.toFixed(2)}(x - ${h.toFixed(2)})` };
+  }
+  if (A !== 0 && B !== 0) {
+    const h = -C / (2 * A), k = -D / (2 * B);
+    const rhs = -E + A * h * h + B * k * k;
+    if (Math.abs(rhs) < 1e-6) return null;
+    const denomX = rhs / A, denomY = rhs / B;
+    if (denomX > 0 && denomY > 0) {
+      const a = Math.sqrt(denomX), b = Math.sqrt(denomY);
+      const curve = Math.abs(a - b) < 1e-4 ? "circle" : "ellipse";
+      return { curve, a, b, h, k, std: `(x - ${h.toFixed(2)})²/${denomX.toFixed(2)} + (y - ${k.toFixed(2)})²/${denomY.toFixed(2)} = 1` };
+    }
+    if (denomX > 0 && denomY < 0) {
+      const a = Math.sqrt(denomX), b = Math.sqrt(-denomY);
+      return { curve: "hyperbola", a, b, h, k, std: `(x - ${h.toFixed(2)})²/${denomX.toFixed(2)} - (y - ${k.toFixed(2)})²/${(-denomY).toFixed(2)} = 1` };
+    }
+  }
+  return null;
+}
+function applyParsedConic(res) {
+  setActiveTab(res.curve);
+  state.a = Math.max(0.05, res.a);
+  state.b = Math.max(0.05, res.b);
+  state.h = res.h;
+  state.k = res.k;
+  expandSliderBounds();
+  syncEccentricityBounds();
+  draw();
+}
+
+function parseEquation(customText) {
+  const raw = (customText || document.getElementById("eqInput").value).replace(/\s+/g, "").toLowerCase();
   const msg = document.getElementById("parseMsg");
   msg.textContent = "";
+
+  const gen = solveGeneralConic(raw);
+  if (gen) { applyParsedConic(gen); return gen; }
 
   const pMatch = raw.match(/^(\(y[+-][0-9.]+\)|y)\^2=([0-9.]+)(\(x[+-][0-9.]+\)|x)$/);
   const eMatch = raw.match(/^(\(x[+-][0-9.]+\)|x)\^2\/([0-9.]+)\+(\(y[+-][0-9.]+\)|y)\^2\/([0-9.]+)=1$/);
@@ -129,36 +186,104 @@ function parseEquation() {
   if (pMatch) {
     const kVal = parseShiftTerm(pMatch.at(1), "y"), hVal = parseShiftTerm(pMatch.at(3), "x");
     if (kVal !== null && hVal !== null) {
-      setActiveTab("parabola"); state.k = kVal; state.h = hVal;
-      state.a = Math.max(0.05, parseFloat(pMatch.at(2)) / 4);
-      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+      const res = { curve: "parabola", a: parseFloat(pMatch.at(2)) / 4, b: 1, h: hVal, k: kVal, std: raw };
+      applyParsedConic(res); return res;
     }
   } else if (eMatch) {
     const hVal = parseShiftTerm(eMatch.at(1), "x"), kVal = parseShiftTerm(eMatch.at(3), "y");
     if (hVal !== null && kVal !== null) {
-      setActiveTab("ellipse"); state.h = hVal; state.k = kVal;
-      state.a = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(2))));
-      state.b = Math.max(0.05, Math.sqrt(parseFloat(eMatch.at(4))));
-      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+      const res = { curve: "ellipse", a: Math.sqrt(parseFloat(eMatch.at(2))), b: Math.sqrt(parseFloat(eMatch.at(4))), h: hVal, k: kVal, std: raw };
+      applyParsedConic(res); return res;
     }
   } else if (hMatch) {
     const hVal = parseShiftTerm(hMatch.at(1), "x"), kVal = parseShiftTerm(hMatch.at(3), "y");
     if (hVal !== null && kVal !== null) {
-      setActiveTab("hyperbola"); state.h = hVal; state.k = kVal;
-      state.a = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(2))));
-      state.b = Math.max(0.05, Math.sqrt(parseFloat(hMatch.at(4))));
-      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+      const res = { curve: "hyperbola", a: Math.sqrt(parseFloat(hMatch.at(2))), b: Math.sqrt(parseFloat(hMatch.at(4))), h: hVal, k: kVal, std: raw };
+      applyParsedConic(res); return res;
     }
   } else if (cMatch) {
     const hVal = parseShiftTerm(cMatch.at(1), "x"), kVal = parseShiftTerm(cMatch.at(2), "y");
     if (hVal !== null && kVal !== null) {
-      setActiveTab("circle"); state.h = hVal; state.k = kVal;
-      state.a = Math.max(0.05, Math.sqrt(parseFloat(cMatch.at(3))));
-      expandSliderBounds(); syncEccentricityBounds(); draw(); return;
+      const res = { curve: "circle", a: Math.sqrt(parseFloat(cMatch.at(3))), b: 1, h: hVal, k: kVal, std: raw };
+      applyParsedConic(res); return res;
     }
   }
-  msg.textContent = "Try: (y-2)^2=12(x+1), (x-1)^2/25+(y+2)^2/9=1, x^2+y^2=16";
+  msg.textContent = "Couldn't parse. Try: 12x^2+4y^2+24x-16y+25=0 or (y-2)^2=12(x+1)";
+  return null;
 }
+
+function addChatMsg(htmlText, sender) {
+  const box = document.getElementById("aiMessages");
+  const div = document.createElement("div");
+  div.className = `msg ${sender}`;
+  div.innerHTML = htmlText;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function handleAiSubmit() {
+  const input = document.getElementById("aiPrompt");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  addChatMsg(text.replace(/</g, "&lt;"), "user");
+
+  const apiKey = localStorage.getItem("conic_gemini_key");
+  if (apiKey) {
+    addChatMsg("Thinking with Gemini...", "bot");
+    try {
+      const prompt = `Extract the conic section from this text and convert it into standard form. Reply ONLY with valid JSON: {"curve":"parabola|ellipse|hyperbola|circle","std":"standard equation string","explanation":"1 short sentence completing the square"}. Text: ${text}`;
+      const resp = await fetch(`https://googleapis.com{apiKey}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+      });
+      const data = await resp.json();
+      const rawReply = data.candidates.at(0).content.parts.at(0).text.replace(/```json|```/g, "").trim();
+      const parsed = JSON.parse(rawReply);
+      document.getElementById("aiMessages").lastChild.remove();
+      const plotted = parseEquation(parsed.std);
+      addChatMsg(`${parsed.explanation}<br><br><strong>Plotted:</strong> <code>${parsed.std}</code>`, "bot");
+      if (plotted) document.getElementById("eqInput").value = parsed.std;
+      return;
+    } catch (err) {
+      document.getElementById("aiMessages").lastChild.remove();
+    }
+  }
+
+  const eqMatch = text.match(/[0-9a-zA-Z()^+\-*/.\s²]+=[0-9a-zA-Z()^+\-*/.\s²]+/);
+  const candidate = eqMatch ? eqMatch.at(0) : text;
+  const res = parseEquation(candidate);
+  if (res) {
+    document.getElementById("eqInput").value = res.std;
+    addChatMsg(`Extracted equation and completed the square:<br><br><strong>Curve:</strong> ${res.curve.toUpperCase()}<br><strong>Center/Vertex:</strong> (${res.h.toFixed(2)}, ${res.k.toFixed(2)})<br><strong>Standard Form:</strong> <code>${res.std}</code><br><br>✓ Plotted automatically on canvas!`, "bot");
+  } else {
+    addChatMsg(`I couldn't spot a standard or expanded conic equation in that text. Paste the equation directly (e.g., <code>12(x)^2 + 4(y)^2 + 24x - 16y + 25 = 0</code>) or click 🔑 above to add a free Gemini API key for word problems!`, "bot");
+  }
+}
+document.getElementById("toggleAiBtn").addEventListener("click", () => {
+  document.getElementById("aiDrawer").classList.toggle("hidden");
+  resize();
+});
+document.getElementById("closeAiBtn").addEventListener("click", () => {
+  document.getElementById("aiDrawer").classList.add("hidden");
+  resize();
+});
+document.getElementById("aiKeyBtn").addEventListener("click", () => {
+  document.getElementById("aiKeyBox").classList.toggle("hidden");
+  document.getElementById("geminiKeyInput").value = localStorage.getItem("conic_gemini_key") || "";
+});
+document.getElementById("saveKeyBtn").addEventListener("click", () => {
+  const val = document.getElementById("geminiKeyInput").value.trim();
+  if (val) localStorage.setItem("conic_gemini_key", val);
+  else localStorage.removeItem("conic_gemini_key");
+  document.getElementById("aiKeyBox").classList.add("hidden");
+  addChatMsg(val ? "✓ Gemini API key saved locally in your browser." : "API key cleared (using built-in algebra solver).", "bot");
+});
+document.getElementById("aiSendBtn").addEventListener("click", handleAiSubmit);
+document.getElementById("aiPrompt").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleAiSubmit(); }
+});
+
 document.getElementById("shareBtn").addEventListener("click", () => {
   syncURL();
   const btn = document.getElementById("shareBtn");
@@ -168,7 +293,7 @@ document.getElementById("shareBtn").addEventListener("click", () => {
   });
 });
 
-document.getElementById("plotBtn").addEventListener("click", parseEquation);
+document.getElementById("plotBtn").addEventListener("click", () => parseEquation());
 document.getElementById("eqInput").addEventListener("keydown", e => { if (e.key === "Enter") parseEquation(); });
 
 document.querySelectorAll(".curve-tabs button").forEach(btn => {
@@ -325,7 +450,7 @@ function draw() {
     if (state.aux) drawInfiniteLine(1, 0, -h0, w, h, cx, cy, "#059669", 1.5, true);
     statsHTML = `<strong>Vertex:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>Focus:</strong> (${(h0+a).toFixed(1)}, ${k0.toFixed(1)})<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "ellipse") {
-    eqText = `${xStr}²/${(a*a).toFixed(1)} + ${yStr}²/${(b*b).toFixed(1)} = 1`;
+    eqText = `${xStr}²/${(a*a).toFixed(2)} + ${yStr}²/${(b*b).toFixed(2)} = 1`;
     ctx.beginPath();
     for (let ang = 0; ang <= 6.32; ang += 0.03) { const p = toCanvas(h0 + a * Math.cos(ang), k0 + b * Math.sin(ang), cx, cy); ang === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y); }
     ctx.stroke();
@@ -337,7 +462,7 @@ function draw() {
     if (state.aux) { const cp = toCanvas(h0, k0, cx, cy); ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, Math.max(a, b) * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>e:</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "hyperbola") {
-    eqText = `${xStr}²/${(a*a).toFixed(1)} - ${yStr}²/${(b*b).toFixed(1)} = 1`;
+    eqText = `${xStr}²/${(a*a).toFixed(2)} - ${yStr}²/${(b*b).toFixed(2)} = 1`;
     const uMax = Math.max(3.2, Math.acosh(Math.max(1.5, maxX / a)) + 0.5);
     drawHyperbolaBranch(1, a, b, h0, k0, uMax, cx, cy); drawHyperbolaBranch(-1, a, b, h0, k0, uMax, cx, cy);
     const safeT = Math.abs(Math.cos(t)) < 0.12 ? t + 0.15 : t;
@@ -348,7 +473,7 @@ function draw() {
     if (state.aux) { const cp = toCanvas(h0, k0, cx, cy); ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, a * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
     statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>e:</strong> ${e.toFixed(3)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   } else if (state.curve === "circle") {
-    eqText = `${xStr}² + ${yStr}² = ${(a*a).toFixed(1)}`;
+    eqText = `${xStr}² + ${yStr}² = ${(a*a).toFixed(2)}`;
     const cp = toCanvas(h0, k0, cx, cy);
     ctx.beginPath(); ctx.arc(cp.x, cp.y, a * s, 0, Math.PI * 2); ctx.stroke();
     px = h0 + a * Math.cos(t); py = k0 + a * Math.sin(t);
@@ -356,7 +481,7 @@ function draw() {
     normA = Math.sin(t); normB = -Math.cos(t); normC0 = 0;
     if (state.foci) drawDot(h0, k0, cx, cy, "#DC2626", `(${h0.toFixed(1)},${k0.toFixed(1)})`);
     if (state.aux) { ctx.save(); ctx.strokeStyle = "#059669"; ctx.setLineDash(new Array(4, 4)); ctx.beginPath(); ctx.arc(cp.x, cp.y, a * Math.SQRT2 * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
-    statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>R:</strong> ${a.toFixed(1)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
+    statsHTML = `<strong>Center:</strong> (${h0.toFixed(1)}, ${k0.toFixed(1)}) • <strong>R:</strong> ${a.toFixed(2)}<br><strong>Point P:</strong> (${px.toFixed(2)}, ${py.toFixed(2)})`;
   }
 
   if (state.tangent) drawInfiniteLine(tanA, tanB, tanC0 - tanA * h0 - tanB * k0, w, h, cx, cy, "#D97757", 2.0, false);
