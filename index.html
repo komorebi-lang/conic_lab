@@ -6,7 +6,7 @@
   <title>conic_lab — Interactive Conic Sections &amp; Tangent Visualizer</title>
   <meta name="description" content="Free interactive coordinate geometry visualizer with built-in AI equation extractor for Parabola, Ellipse, Hyperbola, and Circle." />
   <meta name="keywords" content="conic sections visualizer, parabola tangent normal calculator, ellipse eccentricity interactive, hyperbola asymptotes grapher, shifted conic sections, coordinate geometry tool" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <header>
@@ -16,7 +16,7 @@
     </div>
     <div class="header-right">
       <button id="shareBtn" class="icon-btn" title="Copy direct link to this exact graph">🔗 Copy Link</button>
-      <button id="toggleAiBtn" class="icon-btn share-btn" title="Open AI Equation &amp; Problem Assistant">✨ AI Solver</button>
+      <button id="toggleAiBtn" class="icon-btn share-btn" title="Open Equation &amp; Problem Assistant">✨ AI Solver</button>
       <a href="https://github.com" target="_blank" class="tag" style="text-decoration: none;">@komorebi-lang</a>
     </div>
   </header>
@@ -24,13 +24,8 @@
   <div class="workspace">
     <aside class="controls" id="sidebar">
       <div>
-        <div class="section-title">1. Enter Equation or Pick Curve</div>
-        <div class="eq-input-row">
-          <input type="text" id="eqInput" placeholder="e.g. 12x^2+4y^2+24x-16y+25=0" />
-          <button id="plotBtn" class="active">Plot</button>
-        </div>
-        <div id="parseMsg" class="parse-msg"></div>
-        <div class="curve-tabs" style="margin-top: 8px;">
+        <div class="section-title">1. Pick Curve Type</div>
+        <div class="curve-tabs">
           <button class="active" data-curve="parabola">Parabola</button>
           <button data-curve="ellipse">Ellipse</button>
           <button data-curve="hyperbola">Hyperbola</button>
@@ -44,11 +39,11 @@
         <div class="section-title">2. Parameters, Shift (h, k) &amp; Point P</div>
         <div class="slider-group">
           <div class="slider-row">
-            <div class="slider-label"><span>Parameter a</span><span id="valA">2.0</span></div>
+            <div class="slider-label"><span>Parameter a</span><span id="valA">2.00</span></div>
             <input type="range" id="sliderA" min="0.1" max="25" step="0.1" value="2" />
           </div>
           <div class="slider-row" id="rowB" style="display:none;">
-            <div class="slider-label"><span>Parameter b</span><span id="valB">1.5</span></div>
+            <div class="slider-label"><span>Parameter b</span><span id="valB">1.50</span></div>
             <input type="range" id="sliderB" min="0.1" max="25" step="0.1" value="1.5" />
           </div>
           <div class="slider-row">
@@ -110,30 +105,30 @@
 
     <aside class="ai-drawer hidden" id="aiDrawer">
       <div class="ai-header">
-        <span>✨ AI Problem &amp; Equation Solver</span>
+        <span> AI Problem &amp; Equation Solver</span>
         <div style="display:flex; gap:6px;">
-          <button id="aiKeyBtn" class="icon-btn" title="Optional: Add free Gemini API key">🔑</button>
+          <button id="aiKeyBtn" class="icon-btn" title="Optional: Add Gemini API key (18+ required)">🔑</button>
           <button id="closeAiBtn" class="icon-btn">✕</button>
         </div>
       </div>
       <div id="aiKeyBox" class="ai-key-box hidden">
-        <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:4px;">Optional: Paste free Google AI Studio key for full word-problem AI (saved locally in browser):</div>
+        <div style="font-size:0.74rem; color:var(--text-muted); margin-bottom:5px; line-height:1.4;">Optional Gemini API Key (<strong style="color:var(--accent);">18+ required</strong> per Google AI Studio terms). Saved locally in your browser only:</div>
         <div style="display:flex; gap:4px;">
           <input type="password" id="geminiKeyInput" placeholder="AIzaSy..." />
           <button id="saveKeyBtn" class="active">Save</button>
         </div>
       </div>
       <div class="ai-messages" id="aiMessages">
-        <div class="msg bot">Paste any full JEE question or messy expanded equation (like <code>12(x)^2 + 4(y)^2 + 24x - 16y + 25 = 0</code>) below—I'll extract it, complete the square, and auto-plot it!</div>
+        <div class="msg bot">Paste any full JEE question or expanded equation (like <code>12(x)^2 + 4(y)^2 + 24x - 16y + 25 = 0</code>) below—I'll extract it, complete the square, and auto-plot it! Ask <strong>"how do I set up an API key?"</strong> if you want full word-problem support.</div>
       </div>
       <div class="ai-input-area">
-        <textarea id="aiPrompt" rows="2" placeholder="Paste question or equation here..."></textarea>
+        <textarea id="aiPrompt" rows="2" placeholder="Paste question, equation, or ask about API setup..."></textarea>
         <button id="aiSendBtn" class="active">Extract &amp; Plot</button>
       </div>
     </aside>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://cloudflareinsights.com' data-cf-beacon='{"token": "dcd75708600c44deaa24a7c1b8960b03"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

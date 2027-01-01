@@ -171,10 +171,7 @@ function applyParsedConic(res) {
 }
 
 function parseEquation(customText) {
-  const raw = (customText || document.getElementById("eqInput").value).replace(/\s+/g, "").toLowerCase();
-  const msg = document.getElementById("parseMsg");
-  msg.textContent = "";
-
+  const raw = customText.replace(/\s+/g, "").toLowerCase();
   const gen = solveGeneralConic(raw);
   if (gen) { applyParsedConic(gen); return gen; }
 
@@ -208,7 +205,6 @@ function parseEquation(customText) {
       applyParsedConic(res); return res;
     }
   }
-  msg.textContent = "Couldn't parse. Try: 12x^2+4y^2+24x-16y+25=0 or (y-2)^2=12(x+1)";
   return null;
 }
 
@@ -228,6 +224,18 @@ async function handleAiSubmit() {
   input.value = "";
   addChatMsg(text.replace(/</g, "&lt;"), "user");
 
+  const lower = text.toLowerCase();
+  if (lower.includes("api") || lower.includes("key") || lower.includes("setup") || lower.includes("how to")) {
+    addChatMsg(
+      `<strong>How to set up an optional Gemini API Key (18+ required):</strong><br><br>` +
+      `1. You do <strong>not</strong> need a key to extract &amp; plot standard or expanded equations (like <code>12x^2 + 4y^2 + 24x - 16y + 25 = 0</code>)—the built-in solver handles those automatically.<br>` +
+      `2. If you are <strong>18 or older</strong> and want AI word-problem solving, go to <strong>https://google.com</strong>, sign in with your Google account, and click <strong>Get API key → Create API key</strong>.<br>` +
+      `3. Click the 🔑 icon at the top of this panel, paste your key (starts with <code>AIzaSy...</code>), and click <strong>Save</strong>. It stays saved locally in your browser only.`,
+      "bot"
+    );
+    return;
+  }
+
   const apiKey = localStorage.getItem("conic_gemini_key");
   if (apiKey) {
     addChatMsg("Thinking with Gemini...", "bot");
@@ -241,9 +249,8 @@ async function handleAiSubmit() {
       const rawReply = data.candidates.at(0).content.parts.at(0).text.replace(/```json|```/g, "").trim();
       const parsed = JSON.parse(rawReply);
       document.getElementById("aiMessages").lastChild.remove();
-      const plotted = parseEquation(parsed.std);
+      parseEquation(parsed.std);
       addChatMsg(`${parsed.explanation}<br><br><strong>Plotted:</strong> <code>${parsed.std}</code>`, "bot");
-      if (plotted) document.getElementById("eqInput").value = parsed.std;
       return;
     } catch (err) {
       document.getElementById("aiMessages").lastChild.remove();
@@ -254,10 +261,9 @@ async function handleAiSubmit() {
   const candidate = eqMatch ? eqMatch.at(0) : text;
   const res = parseEquation(candidate);
   if (res) {
-    document.getElementById("eqInput").value = res.std;
     addChatMsg(`Extracted equation and completed the square:<br><br><strong>Curve:</strong> ${res.curve.toUpperCase()}<br><strong>Center/Vertex:</strong> (${res.h.toFixed(2)}, ${res.k.toFixed(2)})<br><strong>Standard Form:</strong> <code>${res.std}</code><br><br>✓ Plotted automatically on canvas!`, "bot");
   } else {
-    addChatMsg(`I couldn't spot a standard or expanded conic equation in that text. Paste the equation directly (e.g., <code>12(x)^2 + 4(y)^2 + 24x - 16y + 25 = 0</code>) or click 🔑 above to add a free Gemini API key for word problems!`, "bot");
+    addChatMsg(`I couldn't spot a standard or expanded conic equation in that text. Paste the equation directly (e.g., <code>12(x)^2 + 4(y)^2 + 24x - 16y + 25 = 0</code>) or ask <strong>"how do I set up an API key?"</strong> for full word-problem support!`, "bot");
   }
 }
 document.getElementById("toggleAiBtn").addEventListener("click", () => {
@@ -292,9 +298,6 @@ document.getElementById("shareBtn").addEventListener("click", () => {
     setTimeout(() => { btn.textContent = "🔗 Copy Link"; }, 1800);
   });
 });
-
-document.getElementById("plotBtn").addEventListener("click", () => parseEquation());
-document.getElementById("eqInput").addEventListener("keydown", e => { if (e.key === "Enter") parseEquation(); });
 
 document.querySelectorAll(".curve-tabs button").forEach(btn => {
   btn.addEventListener("click", () => { setActiveTab(btn.dataset.curve); syncEccentricityBounds(); draw(); });
